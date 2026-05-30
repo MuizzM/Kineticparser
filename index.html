@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kinetic Recon — Batch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0d11;--panel:#12151c;--panel-2:#161a23;--line:#232936;
+    --ink:#e8ecf3;--mut:#8893a7;--faint:#5a6478;
+    --fresh:#b6ff3d;--fresh-dim:#6f8f2a;--warm:#ffb13d;--cold:#5a6478;
+    --fiber:#34e2e8;--bad:#ff5d5d;--good:#3ddc84;--gold:#ffd24a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(900px 500px at 88% -8%,rgba(52,226,232,.07),transparent 60%),
+      radial-gradient(700px 500px at -5% 110%,rgba(182,255,61,.05),transparent 55%),var(--bg);
+    color:var(--ink);font-family:"IBM Plex Sans",sans-serif;-webkit-font-smoothing:antialiased;
+    min-height:100vh;padding:28px 18px 80px;
+  }
+  .wrap{max-width:1280px;margin:0 auto}
+  .mono{font-family:"IBM Plex Mono",monospace}
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+  h1{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:clamp(26px,4vw,40px);
+    letter-spacing:-.02em;margin:0;line-height:1}
+  h1 .k{color:var(--fiber)}
+  .tag{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--faint);border:1px solid var(--line);padding:4px 9px;border-radius:999px}
+  .sub{color:var(--mut);font-size:13.5px;margin:4px 0 22px;max-width:70ch}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+  .panel-h{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--faint);margin:0 0 14px;display:flex;align-items:center;gap:8px}
+  .panel-h::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--fiber);box-shadow:0 0 10px var(--fiber)}
+  label{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);
+    font-family:"IBM Plex Mono",monospace;margin:0 0 6px}
+  textarea,input{width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);
+    border-radius:9px;padding:11px 12px;font-size:13px;font-family:"IBM Plex Mono",monospace;outline:none;transition:.15s}
+  textarea:focus,input:focus{border-color:var(--fiber);box-shadow:0 0 0 3px rgba(52,226,232,.12)}
+  textarea{min-height:150px;resize:vertical;line-height:1.55}
+  .field{margin-bottom:12px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .btn{background:var(--fresh);color:#10180a;border:none;border-radius:10px;padding:13px 22px;
+    font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:15px;cursor:pointer;transition:.15s}
+  .btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  .btn:disabled{opacity:.5;cursor:wait;transform:none}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--mut);
+    font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:500;padding:11px 16px}
+  .btn.ghost:hover{color:var(--ink);border-color:#33415a}
+  .hint{font-size:12px;color:var(--faint);line-height:1.5;margin:0}
+  .hint code{color:var(--fiber);font-family:"IBM Plex Mono",monospace}
+
+  /* progress */
+  #prog{display:none;margin:14px 0}
+  .bar{height:7px;background:var(--panel-2);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--fiber),var(--fresh));width:0;transition:width .25s}
+  .pstat{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--mut);margin-top:8px;display:flex;justify-content:space-between}
+
+  /* controls */
+  #controls{display:none;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .toggle{display:inline-flex;align-items:center;gap:7px;font-family:"IBM Plex Mono",monospace;font-size:12px;
+    color:var(--mut);border:1px solid var(--line);background:var(--panel-2);padding:8px 12px;border-radius:9px;cursor:pointer;user-select:none}
+  .toggle input{width:auto;margin:0}
+  .toggle.on{color:var(--fresh);border-color:var(--fresh-dim)}
+  select{background:var(--panel-2);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:8px 12px;
+    font-family:"IBM Plex Mono",monospace;font-size:12px;outline:none;cursor:pointer}
+  .summary{display:none;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .stat{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:96px}
+  .stat .n{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:24px;line-height:1}
+  .stat .l{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-top:3px}
+  .stat.q .n{color:var(--fresh)} .stat.p .n{color:var(--gold)} .stat.f .n{color:var(--fiber)}
+
+  /* table */
+  #tableWrap{display:none;overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:1040px}
+  thead th{background:var(--panel-2);color:var(--faint);font-family:"IBM Plex Mono",monospace;font-size:10.5px;
+    letter-spacing:.1em;text-transform:uppercase;text-align:left;padding:11px 12px;position:sticky;top:0;
+    border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
+  thead th:hover{color:var(--ink)}
+  tbody td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+  tbody tr:hover{background:rgba(52,226,232,.03)}
+  .addr{font-weight:500;white-space:normal;min-width:200px}
+  .addr .sm{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--faint)}
+  .pill{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;display:inline-block}
+  .pill.qual{background:rgba(182,255,61,.14);color:var(--fresh)}
+  .pill.no{background:rgba(255,93,93,.14);color:var(--bad)}
+  .pill.err{background:rgba(255,177,61,.14);color:var(--warm)}
+  .yes{color:var(--gold);font-weight:700} .nope{color:var(--faint)}
+  .fresh-c{color:var(--fresh);font-family:"IBM Plex Mono",monospace;font-size:12px}
+  .est-c{color:var(--mut);font-family:"IBM Plex Mono",monospace;font-size:12px}
+  .warn-c{color:var(--warm);font-weight:600}
+  .clean-c{color:var(--good)}
+  .price{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:16px}
+  .price .was{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--faint);text-decoration:line-through;font-weight:400;margin-right:4px}
+  .mono-sm{font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--mut)}
+
+  #err{display:none;background:rgba(255,93,93,.08);border:1px solid rgba(255,93,93,.4);color:#ffb4b4;
+    border-radius:10px;padding:14px 16px;font-size:13.5px;line-height:1.55;margin-bottom:18px}
+  #err code{color:#fff;font-family:"IBM Plex Mono",monospace;background:rgba(0,0,0,.3);padding:1px 5px;border-radius:4px}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(16,24,10,.3);border-top-color:#10180a;
+    border-radius:50%;animation:s .6s linear infinite;vertical-align:-2px;margin-right:7px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .footnote{color:var(--faint);font-size:11.5px;margin-top:24px;text-align:center;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1><span class="k">KINETIC</span> RECON · BATCH</h1><span class="tag">HFS Field Tool</span></header>
+  <p class="sub">Paste a block of addresses (one per line). For each: fiber serviceability, <b style="color:var(--gold)">prequalified / no-credit-check</b>, freshness, D2D price, and prior-balance flag. Sort &amp; filter, then export.</p>
+
+  <div class="panel">
+    <p class="panel-h">Addresses — one per line</p>
+    <div class="field">
+      <textarea id="addrs" placeholder="1079 Bitting Hall Cir, Rural Hall, NC 27045
+813 Burns St, Wadesboro, NC 28170
+380 E New England Ave, Pinebluff, NC 28373"></textarea>
+    </div>
+    <div class="field">
+      <label>CORS proxy (required for live batch — prepended to each API URL)</label>
+      <input id="proxy" placeholder="https://your-proxy/?url=">
+    </div>
+    <div class="row">
+      <button class="btn" id="go">Run batch</button>
+      <button class="btn ghost" id="parseChk">Preview parsed addresses</button>
+      <p class="hint">~2 calls per address. 50 rows ≈ 30–60s. Without a working proxy, live calls hit CORS — see note below.</p>
+    </div>
+    <div id="prog"><div class="bar"><i id="barfill"></i></div><div class="pstat"><span id="pmsg">—</span><span id="pcount"></span></div></div>
+  </div>
+
+  <div id="err"></div>
+
+  <div class="summary" id="summary"></div>
+
+  <div id="controls">
+    <label class="toggle" id="tQual"><input type="checkbox"> Serviceable only</label>
+    <label class="toggle" id="tPre"><input type="checkbox"> Prequalified only</label>
+    <label class="toggle" id="tFresh"><input type="checkbox"> Fresh only</label>
+    <select id="sortSel">
+      <option value="default">Sort: original order</option>
+      <option value="speed">Sort: speed ↓</option>
+      <option value="fresh">Sort: freshest ↓</option>
+      <option value="price">Sort: cheapest eff ↑</option>
+      <option value="prequal">Sort: prequalified first</option>
+    </select>
+    <button class="btn ghost" id="csv">⬇ Export CSV</button>
+  </div>
+
+  <div id="tableWrap">
+    <table>
+      <thead><tr>
+        <th data-k="i">#</th><th data-k="addr">Address</th><th data-k="status">Status</th>
+        <th data-k="speed">Speed</th><th data-k="prequal">Prequal</th><th data-k="fresh">Freshness</th>
+        <th data-k="eff">Eff price</th><th data-k="card">Card</th><th data-k="debt">Prior bal</th><th data-k="comp">Competitor</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <p class="footnote">Prequalified = Kinetic has cleared this <i>address</i> for service with no new credit check (holds regardless of who signs up). Prior-balance flag (<span class="mono">billingStatus</span>/<span class="mono">nonPaymentDisconnectFlag</span>) can still require a deposit for a customer with past Windstream debt. Marketing data only.</p>
+</div>
+
+<script>
+const API_SEARCH="https://buy.gokinetic.com/api/v1/address/search";
+const API_PROD="https://buy.gokinetic.com/api/v2/windstream/product-availability";
+const $=id=>document.getElementById(id);
+const toInt=v=>{const n=parseInt(String(v??"").trim(),10);return isNaN(n)?0:n;};
+const toF=v=>{const n=parseFloat(String(v??"").trim());return isNaN(n)?0:n;};
+const mbps=k=>Math.round(toInt(k)/1000);
+const gigLabel=k=>{const m=mbps(k);return m<=0?"—":m>=1000?(m/1000)+" Gig":m+" Mbps";};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NOQUAL=new Set(["","NO QUAL","NOQUAL","NONE"]);
+const safeJSON=s=>{try{return typeof s==="string"?JSON.parse(s):s;}catch(e){return null;}};
+const money=p=>{if(!p)return null;const v=p.original??p.formatted;const n=parseFloat(v);return isNaN(n)?null:n;};
+const dollars=n=>n==null?"—":(n<0?"-$":"$")+Math.abs(n).toFixed(2);
+
+/* ── address line parser ── */
+function parseAddrLine(line){
+  let s=line.trim().replace(/\s+/g," ");
+  if(!s) return null;
+  let zip="",state="",city="",l1=s;
+  const parts=s.split(",").map(x=>x.trim()).filter(Boolean);
+  if(parts.length>=3){
+    l1=parts[0]; city=parts[1];
+    const m=parts[2].match(/([A-Za-z]{2})\s*(\d{5})?/);
+    if(m){state=(m[1]||"").toUpperCase();zip=m[2]||"";}
+  } else if(parts.length===2){
+    l1=parts[0];
+    const m=parts[1].match(/^(.*?)\s+([A-Za-z]{2})\s*(\d{5})?$/);
+    if(m){city=m[1].trim();state=m[2].toUpperCase();zip=m[3]||"";} else {city=parts[1];}
+  } else {
+    // no commas: anchor the split on the street-type suffix
+    const SUF="ST|STREET|AVE|AVENUE|RD|ROAD|DR|DRIVE|CIR|CIRCLE|LN|LANE|BLVD|BOULEVARD|CT|COURT|WAY|PL|PLACE|TER|TERRACE|HWY|HIGHWAY|PKWY|PARKWAY|TRL|TRAIL|LOOP|RUN|PT|POINT|CV|COVE|XING|CROSSING|SQ|SQUARE";
+    const re=new RegExp("^(.*?\\b(?:"+SUF+"))\\b\\s+(.*?)\\s+([A-Za-z]{2})\\s+(\\d{5})\\s*$","i");
+    const m=s.match(re);
+    if(m){l1=m[1].trim();city=m[2].trim();state=m[3].toUpperCase();zip=m[4];}
+    else{
+      // fallback: trailing "ST ZIP", everything before last 2 tokens before that is city — best effort
+      const m2=s.match(/^(.*?)\s+([A-Za-z]{2})\s+(\d{5})\s*$/);
+      if(m2){l1=m2[1].trim();state=m2[2].toUpperCase();zip=m2[3];}
+    }
+  }
+  return {addressLine1:l1,addressLine2:"",city,state,postalCode:zip,geoLat:"",geoLong:""};
+}
+
+/* ── parse search ── */
+function parseSearch(raw){
+  if(!raw||typeof raw!=="object")return{ok:false,error:"empty"};
+  const addr=raw.address||{}; const uq=safeJSON(raw.uqualProvisioningResult)||{};
+  let flip=null;
+  for(const o of (uq.overRides||[]).filter(o=>o&&o.dateActive)){
+    if(String(o.reasonDetails||"").toUpperCase().includes("FIBER AREA")){flip=o.dateActive;break;}
+    if(!flip)flip=o.dateActive;
+  }
+  let days=null,fresh="ESTABLISHED";
+  if(flip){const d=new Date(flip+"T00:00:00");days=Math.round((Date.now()-d)/864e5);fresh=days<=60?"FRESH":"AGING";}
+  const tiers=[];
+  for(const s of (uq.broadBandServices||[])){
+    const tech=String(s.technologyType||"").toUpperCase();
+    if(!["FIBER","COPPER","FIXED","CABLE"].includes(tech))continue;
+    const fq=String(s.finalQual||"").toUpperCase();
+    tiers.push({tech,qualified:!NOQUAL.has(fq)&&toInt(s.finalQualSpeed)>0,speedMbps:mbps(s.finalQualSpeed),
+      placement:s.finalPlacement||"",dropFt:toF(s.hhTermDistanceInFeet)});
+  }
+  const fiber=tiers.find(t=>t.tech==="FIBER"&&t.qualified);
+  const hk=(raw.broadbandService||{}).finalQualSpeed||(fiber?fiber.speedMbps*1000:0);
+  return {ok:true,serviceable:!!fiber,speedMbps:mbps(hk),speedLabel:gigLabel(hk),
+    address:{line1:addr.addressLine1||raw.streetAddress||"",city:addr.city||"",state:addr.stateProvinceCd||"",
+      zip:(addr.postalCd||"")+(addr.zip4?("-"+addr.zip4):"")},
+    competitor:{name:addr.competitorCompanyName||"",tech:addr.competitorTechName||"",speedMbps:toInt(addr.competitorQualSpeed)},
+    flip,days,fresh,newConstruction:String(addr.newConstInd||"").toUpperCase()==="Y",
+    priorDebt:String(addr.billingStatus||"").toUpperCase()==="Y"||String(addr.nonPaymentDisconnectFlag||"").toUpperCase()==="Y",
+    fiberTier:fiber||null,
+    ids:{dfAddressId:raw.dfAddressId||"",qualAccessId:raw.qualAddressAccessId||"",accessId:raw.accessId||""},
+    uqString:typeof raw.uqualProvisioningResult==="string"?raw.uqualProvisioningResult:JSON.stringify(uq)};
+}
+
+/* ── parse product ── */
+function parseProd(raw){
+  if(!raw||typeof raw!=="object")return{ok:false};
+  const list=((raw.metaBundles||{}).speedAndProductBundleList)||{};
+  const attrs=raw.attributes||[];
+  const prequal=attrs.some(a=>/prequal/i.test(a.name)||/prequal/i.test(a.value));
+  const speeds=[];
+  for(const key of Object.keys(list).sort((a,b)=>toInt(a)-toInt(b))){
+    const blk=list[key];const bundles=blk.bundles||[];const ad=blk.addons||{};
+    const cheap=arr=>arr.slice().sort((a,b)=>(money(a.promoPrice||a.standardPrice)??1e9)-(money(b.promoPrice||b.standardPrice)??1e9))[0];
+    const solo=cheap(bundles.filter(b=>!b.includesPhone))||bundles[0];
+    const all=[...(ad.unknown||[]),...(ad.required||[])];
+    const d2d=all.find(a=>/d2d/i.test(a.apiName||a.addonName||""));
+    const d2dVal=d2d?money(d2d.standardPrice):null;
+    const cards=all.filter(a=>/reward mastercard/i.test(a.apiName||a.addonName||""))
+      .map(a=>{const m=String(a.apiName||a.addonName).match(/\$(\d+)/);return m?toInt(m[1]):0;});
+    const soloP=solo?money(solo.promoPrice||solo.standardPrice):null;
+    const eff=(soloP!=null&&d2dVal!=null)?Math.round((soloP+d2dVal)*100)/100:soloP;
+    speeds.push({key,mb:toInt(key),soloP,term:solo?solo.promoTerm:null,d2dVal,eff,card:cards.length?Math.max(...cards):0});
+  }
+  return {ok:true,prequal,speeds};
+}
+
+/* ── HTTP ── */
+async function post(url,body,proxy){
+  const t=proxy?proxy+encodeURIComponent(url):url;
+  const r=await fetch(t,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  return r.json();
+}
+async function lookupOne(parsed,proxy){
+  const sr=await post(API_SEARCH,parsed,proxy);
+  const s=parseSearch(sr);
+  let p=null;
+  if(s.ok&&s.ids.dfAddressId&&s.uqString){
+    try{const pr=await post(API_PROD,{dfAddressId:s.ids.dfAddressId,accountNumber:"",moveDate:"",addAddrReason:"",uqualProvisioningResult:s.uqString},proxy);p=parseProd(pr);}catch(e){}
+  }
+  return {s,p};
+}
+
+/* ── state ── */
+let ROWS=[]; // {i,input,parsed,s,p,err}
+function bestSpeedRow(p,s){
+  if(!p||!p.speeds.length)return null;
+  const q=s&&s.fiberTier?s.fiberTier.speedMbps:9999;
+  return p.speeds.filter(x=>x.mb<=Math.max(q,1)).pop()||p.speeds[p.speeds.length-1];
+}
+
+/* ── run ── */
+$("go").onclick=async()=>{
+  const lines=$("addrs").value.split("\n").map(l=>l.trim()).filter(Boolean);
+  if(!lines.length){showErr("Paste at least one address.");return;}
+  const proxy=$("proxy").value.trim();
+  $("err").style.display="none";
+  ROWS=lines.map((input,i)=>({i,input,parsed:parseAddrLine(input),s:null,p:null,err:null}));
+  $("go").disabled=true;$("go").innerHTML='<span class="spin"></span>Running…';
+  $("prog").style.display="block";
+  let done=0;
+  const pool=3, queue=[...ROWS];
+  async function worker(){
+    while(queue.length){
+      const row=queue.shift();
+      $("pmsg").textContent="Checking: "+(row.parsed?row.parsed.addressLine1:row.input);
+      try{
+        if(!row.parsed||!row.parsed.addressLine1){throw new Error("couldn't parse address");}
+        const {s,p}=await lookupOne(row.parsed,proxy);
+        row.s=s;row.p=p;
+      }catch(e){row.err=e.message;}
+      done++;
+      $("barfill").style.width=(done/ROWS.length*100)+"%";
+      $("pcount").textContent=done+" / "+ROWS.length;
+      renderTable();
+    }
+  }
+  try{ await Promise.all(Array.from({length:Math.min(pool,ROWS.length)},worker)); }
+  catch(e){}
+  $("go").disabled=false;$("go").textContent="Run batch";
+  $("pmsg").textContent="Done";
+  const anyErr=ROWS.some(r=>r.err);
+  if(anyErr && ROWS.every(r=>r.err)){
+    showErr(`Every call failed — almost certainly <b>CORS</b>. Browsers block cross-origin POSTs to <code>buy.gokinetic.com</code> from a local file. Put a working CORS proxy in the field above (the same mechanism your Ripple tool uses), then re-run. <br><span style="color:#ffd2d2">${esc(ROWS[0].err||"")}</span>`);
+  }
+  renderTable();renderSummary();
+};
+
+$("parseChk").onclick=()=>{
+  const lines=$("addrs").value.split("\n").map(l=>l.trim()).filter(Boolean);
+  ROWS=lines.map((input,i)=>({i,input,parsed:parseAddrLine(input),s:null,p:null,err:null}));
+  renderTable(true);
+};
+
+/* ── render ── */
+function rowView(r){
+  const status=r.err?"err":(r.s&&r.s.serviceable?"qual":(r.s?"no":"—"));
+  const best=r.p?bestSpeedRow(r.p,r.s):null;
+  return {
+    i:r.i+1,
+    addrFull:r.parsed?`${r.parsed.addressLine1}<div class="sm">${esc(r.parsed.city)}, ${esc(r.parsed.state)} ${esc(r.parsed.postalCode)}</div>`:esc(r.input),
+    status, statusTxt:r.err?"ERR":(r.s?(r.s.serviceable?"QUAL":"NO"):"—"),
+    speed:r.s?r.s.speedLabel:"—", speedSort:r.s?r.s.speedMbps:-1,
+    prequal:r.p?r.p.prequal:null,
+    fresh:r.s?r.s.fresh:"—", days:r.s?r.s.days:null,
+    freshSort:(r.s&&r.s.days!=null)?-r.s.days:-99999,
+    eff:best?best.eff:null, was:(best&&best.d2dVal)?best.soloP:null,
+    effSort:best&&best.eff!=null?best.eff:1e9,
+    card:best?best.card:0,
+    debt:r.s?r.s.priorDebt:null,
+    comp:r.s&&r.s.competitor.name?`${r.s.competitor.name} ${r.s.competitor.tech}${r.s.competitor.speedMbps?" "+r.s.competitor.speedMbps+"M":""}`:"—",
+    err:r.err
+  };
+}
+let SORT="default";
+function applyFilters(views){
+  if($("tQual").classList.contains("on"))views=views.filter(v=>v.status==="qual");
+  if($("tPre").classList.contains("on"))views=views.filter(v=>v.prequal===true);
+  if($("tFresh").classList.contains("on"))views=views.filter(v=>v.fresh==="FRESH");
+  const s=SORT;
+  if(s==="speed")views.sort((a,b)=>b.speedSort-a.speedSort);
+  else if(s==="fresh")views.sort((a,b)=>b.freshSort-a.freshSort);
+  else if(s==="price")views.sort((a,b)=>a.effSort-b.effSort);
+  else if(s==="prequal")views.sort((a,b)=>(b.prequal===true)-(a.prequal===true));
+  return views;
+}
+function renderTable(previewOnly){
+  if(!ROWS.length)return;
+  let views=ROWS.map(rowView);
+  views=applyFilters(views);
+  $("tbody").innerHTML=views.map(v=>`
+    <tr>
+      <td class="mono-sm">${v.i}</td>
+      <td class="addr">${v.addrFull}</td>
+      <td><span class="pill ${v.status}">${v.statusTxt}</span></td>
+      <td>${v.speed}</td>
+      <td>${v.prequal===true?'<span class="yes">✓ YES</span>':v.prequal===false?'<span class="nope">✗</span>':'<span class="nope">—</span>'}</td>
+      <td>${v.fresh==="FRESH"?`<span class="fresh-c">FRESH · ${v.days}d</span>`:v.fresh==="AGING"?`<span class="est-c">${v.days}d ago</span>`:v.fresh==="ESTABLISHED"?'<span class="est-c">established</span>':'<span class="est-c">—</span>'}</td>
+      <td>${v.eff!=null?`<span class="price">${v.was?`<span class="was">$${v.was.toFixed(2)}</span>`:''}${dollars(v.eff)}</span>`:'<span class="mono-sm">—</span>'}</td>
+      <td>${v.card?`<span class="yes">$${v.card}</span>`:'<span class="nope">—</span>'}</td>
+      <td>${v.debt===true?'<span class="warn-c">⚠ balance</span>':v.debt===false?'<span class="clean-c">clean</span>':'<span class="nope">—</span>'}${v.err?`<span class="mono-sm"> ${esc(v.err)}</span>`:''}</td>
+      <td class="mono-sm">${esc(v.comp)}</td>
+    </tr>`).join("");
+  $("tableWrap").style.display="block";
+  if(!previewOnly){$("controls").style.display="flex";}
+}
+function renderSummary(){
+  const tot=ROWS.length;
+  const qual=ROWS.filter(r=>r.s&&r.s.serviceable).length;
+  const pre=ROWS.filter(r=>r.p&&r.p.prequal).length;
+  const fr=ROWS.filter(r=>r.s&&r.s.fresh==="FRESH").length;
+  $("summary").style.display="flex";
+  $("summary").innerHTML=`
+    <div class="stat"><div class="n">${tot}</div><div class="l">addresses</div></div>
+    <div class="stat q"><div class="n">${qual}</div><div class="l">fiber qual</div></div>
+    <div class="stat p"><div class="n">${pre}</div><div class="l">prequalified</div></div>
+    <div class="stat f"><div class="n">${fr}</div><div class="l">fresh</div></div>`;
+}
+function showErr(h){$("err").innerHTML=h;$("err").style.display="block";}
+
+/* toggles + sort */
+["tQual","tPre","tFresh"].forEach(id=>$(id).onclick=e=>{
+  if(e.target.tagName!=="INPUT")$(id).querySelector("input").checked=!$(id).querySelector("input").checked;
+  $(id).classList.toggle("on",$(id).querySelector("input").checked);
+  renderTable();
+});
+$("sortSel").onchange=e=>{SORT=e.target.value;renderTable();};
+document.querySelectorAll("thead th").forEach(th=>th.onclick=()=>{
+  const k=th.dataset.k; const map={speed:"speed",fresh:"fresh",eff:"price",prequal:"prequal"};
+  if(map[k]){SORT=map[k];$("sortSel").value=map[k];renderTable();}
+});
+
+/* CSV */
+$("csv").onclick=()=>{
+  const head=["#","address","city","state","zip","status","speed","prequalified","freshness","days_since_flip","eff_price","reward_card","prior_balance","competitor","df_address_id","error"];
+  const rows=ROWS.map(r=>{
+    const v=rowView(r);const best=r.p?bestSpeedRow(r.p,r.s):null;
+    return [r.i+1,r.parsed?.addressLine1||r.input,r.parsed?.city||"",r.parsed?.state||"",r.parsed?.postalCode||"",
+      v.statusTxt,r.s?r.s.speedLabel:"",v.prequal===true?"YES":v.prequal===false?"NO":"",
+      r.s?r.s.fresh:"",r.s&&r.s.days!=null?r.s.days:"",best&&best.eff!=null?best.eff:"",v.card||"",
+      v.debt===true?"BALANCE":v.debt===false?"clean":"",v.comp,r.s?r.s.ids.dfAddressId:"",r.err||""];
+  });
+  const csv=[head,...rows].map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download="kinetic_recon_"+new Date().toISOString().slice(0,10)+".csv";a.click();
+};
+</script>
+</body>
+</html>
